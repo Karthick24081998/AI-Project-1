@@ -206,3 +206,89 @@ plt.plot(pred_attention_actual[:100, 0], label='Attention LSTM', linestyle='-', 
 plt.title('Comparison: Actual vs LSTM vs Attention LSTM')
 plt.legend()
 plt.show()
+
+import pandas as pd
+import matplotlib.pyplot as plt
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from sklearn.metrics import mean_squared_error, mean_absolute_error
+import numpy as np
+
+def run_sarima_baseline(train_data, test_data, order=(1, 1, 1), seasonal_order=(1, 1, 1, 12)):
+    """
+    Runs a SARIMA model on the provided training data and validates on test data.
+    
+    Parameters:
+    - train_data: pandas Series containing the training time series.
+    - test_data: pandas Series containing the testing time series.
+    - order: The (p,d,q) order of the model.
+    - seasonal_order: The (P,D,Q,s) order of the seasonal component.
+    """
+    print("Fitting SARIMA model...")
+    
+    # Initialize and fit the model
+    model = SARIMAX(train_data, 
+                    order=order, 
+                    seasonal_order=seasonal_order,
+                    enforce_stationarity=False, 
+                    enforce_invertibility=False)
+    
+    sarima_fit = model.fit(disp=False)
+    
+    # Make predictions
+    start_index = len(train_data)
+    end_index = len(train_data) + len(test_data) - 1
+    predictions = sarima_fit.predict(start=start_index, end=end_index, dynamic=False)
+    
+    # Calculate Error Metrics
+    rmse = np.sqrt(mean_squared_error(test_data, predictions))
+    mae = mean_absolute_error(test_data, predictions)
+    
+    print(f"SARIMA Baseline Performance - RMSE: {rmse:.4f}, MAE: {mae:.4f}")
+    
+    # Plotting results
+    plt.figure(figsize=(10, 6))
+    plt.plot(test_data.index, test_data, label='Actual Data')
+    plt.plot(test_data.index, predictions, color='red', label='SARIMA Predictions')
+    plt.title('SARIMA Baseline Forecast')
+    plt.legend()
+    plt.show()
+
+    return sarima_fit
+    import seaborn as sns
+import matplotlib.pyplot as plt
+
+def plot_attention_weights(attention_weights, input_sequence, time_steps_labels=None):
+    """
+    Plots a heatmap of attention weights.
+    
+    Parameters:
+    - attention_weights: A numpy array of shape (1, time_steps) or similar 
+                         that sums to 1.
+    - input_sequence: The actual input values corresponding to the weights 
+                      (for reference).
+    """
+    
+    # Ensure weights are 1D for plotting
+    weights_flat = attention_weights.flatten()
+    
+    plt.figure(figsize=(12, 4))
+    
+    # Create the heatmap
+    # We reshape to (1, -1) because heatmap expects a 2D matrix
+    sns.heatmap(weights_flat.reshape(1, -1), 
+                cmap='viridis', 
+                annot=True, # Show the numeric weight values
+                fmt=".2f",
+                xticklabels=time_steps_labels if time_steps_labels else range(len(weights_flat)),
+                yticklabels=['Attention Weight'])
+    
+    plt.title("Attention Weights Analysis (Where the model looked)")
+    plt.xlabel("Time Step (Input Sequence)")
+    plt.show()
+
+# Example Usage:
+# If your model returns [prediction, weights]
+# pred, weights = model.predict(sample_input)
+# plot_attention_weights(weights, sample_input)
+
+
